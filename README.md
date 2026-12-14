@@ -28,16 +28,22 @@ npm run build
 
 ## Configure integrations
 
-Copy `.env.example` to `.env.local` and set whichever integrations are ready:
+Copy `.env.example` to `.env.local` for public Vite settings and local configuration:
 
 | Variable | Required for | Notes |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | Generated daily insight | Set as a server-side Vercel environment variable. Do not rename it to `VITE_GEMINI_API_KEY`; client-prefixed values are public. |
+| `GEMINI_API_KEY` | Generated daily insight | Server-only secret. Set in Vercel Project Settings → Environment Variables for production. Never rename it to `VITE_GEMINI_API_KEY`; client-prefixed values are public. |
 | `GEMINI_MODEL` | Optional model selection | Defaults to `gemini-2.5-flash`. |
 | `VITE_LEADERBOARD_ENDPOINT` | Optional override for leaderboard and certificate verification | Defaults to the DataFam Mumbai Google Apps Script endpoint. A replacement should return an array (or `{ "data": [...] }`) with `name`, `totalPoints`, `linkedinUrl`, and optional `tier`. Snake-case `full_name`, `total_points`, and `linkedin_url` are also accepted. |
 | `VITE_FORMSPREE_ENDPOINT` | Project submissions | Formspree AJAX endpoint, e.g. `https://formspree.io/f/your-form-id`. |
 
 The configured community endpoint currently responds with an empty JSON array, so the leaderboard displays its “Awaiting challengers” state until contributors are returned. The daily insight falls back to local copy when Gemini is not configured or unavailable.
+
+### Keeping API keys secure
+
+Do not put real API keys in `.env.example`, source files, commits, or chat. For the live Gemini API, add `GEMINI_API_KEY` as a server-side environment variable in **Vercel → Project Settings → Environment Variables**, then redeploy. A GitHub Actions repository secret is separate: it is only available to GitHub Actions workflows and does not automatically configure Vercel. There is currently no workflow that consumes a GitHub secret.
+
+For local development, `npm run dev` starts Vite only; Vite does not run the Vercel `/api/daily-insight` function. It will use the built-in fallback insight. To test the API function locally, use the Vercel CLI (`vercel dev`) with `GEMINI_API_KEY` set in Vercel's local environment.
 
 ## Deploy to Vercel
 
