@@ -1,1 +1,50 @@
-# DataFam-Mumbai
+# DataFam Mumbai Portal
+
+A mobile-first React and TypeScript community portal for DataFam Mumbai. It follows the community's public "Learn. Share. Grow." identity and the Extended Portal PRD.
+
+## What is here
+
+- React Router pages: `/`, `/arena`, `/leaderboard`, `/datasets`, and `/certificate`.
+- Responsive dark interface, perspective particle globe, animated details, and reduced-motion support.
+- Daily Gemini insight endpoint with date-based browser caching and a local quote fallback.
+- Formspree AJAX project submissions with validation and a hidden spam honeypot.
+- A sorted community leaderboard, open dataset directory, and high-resolution A4 landscape PDF certificates.
+- Vercel-ready SPA routing and a server-side Gemini function.
+
+The official DataFam Mumbai LinkedIn cover is bundled locally at `public/assets/datafam-linkedin-cover.jpg`. The DataFam chart mark is a local vector used in the interface and PDF template.
+
+## Run locally
+
+```sh
+npm install
+npm run dev
+```
+
+For a production build:
+
+```sh
+npm run build
+```
+
+## Configure integrations
+
+Copy `.env.example` to `.env.local` and set whichever integrations are ready:
+
+| Variable | Required for | Notes |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | Generated daily insight | Set as a server-side Vercel environment variable. Do not rename it to `VITE_GEMINI_API_KEY`; client-prefixed values are public. |
+| `GEMINI_MODEL` | Optional model selection | Defaults to `gemini-2.5-flash`. |
+| `VITE_LEADERBOARD_ENDPOINT` | Leaderboard and certificate verification | A public JSON endpoint returning an array (or `{ "data": [...] }`) with `name`, `totalPoints`, `linkedinUrl`, and optional `tier`. Snake-case `full_name`, `total_points`, and `linkedin_url` are also accepted. |
+| `VITE_FORMSPREE_ENDPOINT` | Project submissions | Formspree AJAX endpoint, e.g. `https://formspree.io/f/your-form-id`. |
+
+No sample contributors or live database credentials are included. Until a leaderboard endpoint is configured, the portal shows an honest empty/setup state and certificate verification explains that the ledger is unavailable. The daily insight falls back to local copy when Gemini is not configured or unavailable.
+
+## Deploy to Vercel
+
+Import the repository as a Vite project with the repository root as the project root. Vercel detects the `npm run build` command and `dist` output. Add the integration variables in **Project Settings → Environment Variables**, redeploy, and verify all five routes. The Gemini key is used only by `/api/daily-insight`; the leaderboard URL and Formspree endpoint are public client configuration.
+
+## Public references
+
+- [DataFam Mumbai LinkedIn page](https://www.linkedin.com/company/datafam-mumbai/)
+- [DataFam Mumbai LinkedIn group](https://www.linkedin.com/groups/10143716/)
+- [DataFam Mumbai website](https://www.datafammumbai.site/)
