@@ -7,8 +7,9 @@ A mobile-first React and TypeScript community portal for DataFam Mumbai. It foll
 - React Router pages: `/`, `/arena`, `/leaderboard`, `/datasets`, and `/certificate`.
 - Responsive dark interface, perspective particle globe, animated details, and reduced-motion support.
 - Daily Gemini insight endpoint with date-based browser caching and a local quote fallback.
-- Formspree AJAX project submissions with validation and a hidden spam honeypot.
-- A sorted community leaderboard, open dataset directory, and high-resolution A4 landscape PDF certificates.
+- Formspree AJAX submissions when configured; otherwise submissions are clearly saved as private, manageable local drafts.
+- A searchable, sortable, refreshable community leaderboard and a dataset shelf with region filters, saved items, and `Ctrl/⌘ K` search.
+- Profile-verified, high-resolution A4 landscape PDF certificates, plus reduced-motion and mobile navigation support.
 - Vercel-ready SPA routing and a server-side Gemini function.
 
 The official DataFam Mumbai LinkedIn cover is bundled locally at `public/assets/datafam-linkedin-cover.jpg`. The DataFam chart mark is a local vector used in the interface and PDF template.

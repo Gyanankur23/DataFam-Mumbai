@@ -6,8 +6,10 @@ import {
   ArrowRight,
   ArrowUpRight,
   BarChart3,
+  Bookmark,
   Check,
   CircleHelp,
+  Copy,
   Database,
   Download,
   ExternalLink,
@@ -21,8 +23,11 @@ import {
   MessageCircle,
   MousePointer2,
   Network,
+  RefreshCw,
+  Search,
   Send,
   Sparkles,
+  Trash2,
   Trophy,
   Users,
   X,
@@ -48,6 +53,14 @@ type Insight = {
   date: string
   text: string
   author: string
+}
+
+type ProjectDraft = {
+  name: string
+  linkedin: string
+  dashboard: string
+  notes: string
+  savedAt: string
 }
 
 const fallbackInsights = [
@@ -426,6 +439,7 @@ function PageIntro({ label, title, copy, children }: {
 
 function InsightCard() {
   const [insight, setInsight] = useState<Insight | null>(cachedDailyInsight)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     if (insight) return
@@ -488,7 +502,15 @@ function InsightCard() {
           <blockquote>{insight.text}</blockquote>
           <div className="insight-bottom">
             <span>— {insight.author}</span>
-            <span>{`${insight.date.slice(-2)} ${MONTHS[Number(insight.date.slice(5, 7)) - 1]}`}</span>
+            <div className="insight-actions">
+              <span>{`${insight.date.slice(-2)} ${MONTHS[Number(insight.date.slice(5, 7)) - 1]}`}</span>
+              <button type="button" className="icon-action" aria-label="Copy today's insight" onClick={() => {
+                navigator.clipboard.writeText(insight.text).then(() => {
+                  setCopied(true)
+                  window.setTimeout(() => setCopied(false), 1800)
+                }).catch(() => setCopied(false))
+              }}>{copied ? <Check size={13} /> : <Copy size={13} />}</button>
+            </div>
           </div>
         </>
       )}
@@ -622,6 +644,32 @@ function HomePage() {
 function ArenaPage() {
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle')
   const [message, setMessage] = useState('')
+  const [drafts, setDrafts] = useState<ProjectDraft[]>(() => {
+    try {
+      const value: unknown = JSON.parse(localStorage.getItem('datafam-project-drafts') ?? '[]')
+      return Array.isArray(value) ? value.filter((draft): draft is ProjectDraft =>
+        isRecord(draft)
+        && typeof draft.name === 'string'
+        && typeof draft.linkedin === 'string'
+        && typeof draft.dashboard === 'string'
+        && typeof draft.notes === 'string'
+        && typeof draft.savedAt === 'string'
+      ) : []
+    } catch {
+      return []
+    }
+  })
+
+  function removeDraft(savedAt: string) {
+    const updated = drafts.filter((draft) => draft.savedAt !== savedAt)
+    try {
+      localStorage.setItem('datafam-project-drafts', JSON.stringify(updated))
+      setDrafts(updated)
+    } catch {
+      setStatus('error')
+      setMessage('Could not update local drafts in this browser.')
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -650,15 +698,29 @@ function ArenaPage() {
       setMessage('Enter a complete dashboard URL, including https://.')
       return
     }
-    if (!endpoint) {
-      setStatus('error')
-      setMessage('Submissions are not connected yet. Please check back soon.')
-      return
-    }
-
     setStatus('submitting')
     setMessage('')
     try {
+      if (!endpoint) {
+        const key = 'datafam-project-drafts'
+        const existing = JSON.parse(localStorage.getItem(key) ?? '[]')
+        if (!Array.isArray(existing)) throw new Error('Saved drafts could not be read.')
+        const draft: ProjectDraft = {
+          name,
+          linkedin,
+          dashboard,
+          notes: String(data.get('notes') ?? '').trim(),
+          savedAt: new Date().toISOString(),
+        }
+        existing.unshift(draft)
+        const updated = existing.slice(0, 20) as ProjectDraft[]
+        localStorage.setItem(key, JSON.stringify(updated))
+        setDrafts(updated)
+        setStatus('success')
+        setMessage('Saved privately on this device. It has not been sent to the community.')
+        form.reset()
+        return
+      }
       const response = await fetch(endpoint, {
         method: 'POST',
         body: data,
@@ -729,7 +791,7 @@ function ArenaPage() {
               <div className="submit-bottom">
                 <span className="privacy-note"><MousePointer2 size={14} /> Your links are shared only with the community.</span>
                 <button className="button button-accent" type="submit" disabled={status === 'submitting'}>
-                  {status === 'submitting' ? <><LoaderCircle className="spin" size={16} /> Sending</> : <>Send project <Send size={15} /></>}
+                  {status === 'submitting' ? <><LoaderCircle className="spin" size={16} /> Saving</> : <>{import.meta.env.VITE_FORMSPREE_ENDPOINT ? 'Send project' : 'Save a local draft'} <Send size={15} /></>}
                 </button>
               </div>
               {status !== 'idle' && (
@@ -739,6 +801,15 @@ function ArenaPage() {
                 </div>
               )}
             </form>
+            <details className="draft-box">
+              <summary>My private drafts <span>{drafts.length}</span></summary>
+              {drafts.length === 0 ? <p>No local drafts yet. They stay on this device.</p> : drafts.map((draft) => (
+                <div className="draft-row" key={draft.savedAt}>
+                  <a href={draft.dashboard} target="_blank" rel="noreferrer"><strong>{draft.name}</strong><span>{draft.dashboard}</span></a>
+                  <button type="button" className="icon-action" aria-label={`Delete ${draft.name}'s local draft`} onClick={() => removeDraft(draft.savedAt)}><Trash2 size={13} /></button>
+                </div>
+              ))}
+            </details>
           </div>
         </div>
         <aside className="arena-sidebar">
@@ -760,9 +831,13 @@ function LeaderboardPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [sortDescending, setSortDescending] = useState(true)
+  const [refreshCount, setRefreshCount] = useState(0)
+  const [query, setQuery] = useState('')
   const sortedMembers = useMemo(
-    () => [...members].sort((a, b) => sortDescending ? b.totalPoints - a.totalPoints : a.totalPoints - b.totalPoints),
-    [members, sortDescending],
+    () => members
+      .filter((member) => member.name.toLowerCase().includes(query.trim().toLowerCase()))
+      .sort((a, b) => sortDescending ? b.totalPoints - a.totalPoints : a.totalPoints - b.totalPoints),
+    [members, sortDescending, query],
   )
 
   useEffect(() => {
@@ -776,7 +851,13 @@ function LeaderboardPage() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [])
+  }, [refreshCount])
+
+  function refreshLeaderboard() {
+    setError('')
+    setLoading(true)
+    setRefreshCount((count) => count + 1)
+  }
 
   return (
     <>
@@ -790,7 +871,12 @@ function LeaderboardPage() {
       <section className="leaderboard-section">
         <div className="leaderboard-heading">
           <div><span className="eyebrow"><span className="eyebrow-dot" />THE COMMUNITY BOARD</span><h2>People moving<br />the data forward.</h2></div>
-          <p>Sorted by contribution points<br />and updated from the community ledger.</p>
+          <div className="leaderboard-tools">
+            <p>Sorted by contribution points<br />and updated from the community ledger.</p>
+            <button type="button" className="button button-quiet refresh-button" disabled={loading} onClick={refreshLeaderboard}>
+              <RefreshCw className={loading ? 'spin' : ''} size={14} /> Refresh
+            </button>
+          </div>
         </div>
         <div className="leaderboard-shell">
           <div className="table-topline"><span><i /> LIVE CONTRIBUTIONS</span><span>POINTS  ↓</span></div>
@@ -812,6 +898,7 @@ function LeaderboardPage() {
             </div>
           ) : (
             <>
+              <label className="leaderboard-search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a contributor..." aria-label="Search contributors" /></label>
               <div className="leaderboard-table-wrap">
                 <table className="leaderboard-table">
                     <thead><tr><th>RANK</th><th>CONTRIBUTOR</th><th>COMMUNITY TIER</th><th aria-sort={sortDescending ? 'descending' : 'ascending'}><button type="button" className="sort-button" onClick={() => setSortDescending((descending) => !descending)}>POINTS&nbsp; {sortDescending ? '↓' : '↑'}</button></th><th><span className="sr-only">Profile</span></th></tr></thead>
@@ -825,6 +912,7 @@ function LeaderboardPage() {
                         <td><a className="row-profile" href={member.linkedinUrl} target="_blank" rel="noreferrer" aria-label={`Open ${member.name}'s LinkedIn profile`}><ArrowUpRight size={15} /></a></td>
                       </tr>
                     ))}
+                    {sortedMembers.length === 0 && <tr><td colSpan={5} className="no-results">No contributors match “{query}”.</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -843,6 +931,46 @@ function LeaderboardPage() {
 }
 
 function DatasetsPage() {
+  const [query, setQuery] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
+  const [region, setRegion] = useState<'all' | 'india' | 'global'>('all')
+  const [savedOnly, setSavedOnly] = useState(false)
+  const [saved, setSaved] = useState<string[]>(() => {
+    try {
+      const value: unknown = JSON.parse(localStorage.getItem('datafam-saved-datasets') ?? '[]')
+      return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+    } catch {
+      return []
+    }
+  })
+  const visibleSources = dataSources.filter((source) => {
+    const matchesText = `${source.name} ${source.detail} ${source.category}`.toLowerCase().includes(query.trim().toLowerCase())
+    const matchesRegion = region === 'all' || source.category.toLowerCase().includes(region)
+    const matchesSaved = !savedOnly || saved.includes(source.name)
+    return matchesText && matchesRegion && matchesSaved
+  })
+
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        searchRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', focusSearch)
+    return () => window.removeEventListener('keydown', focusSearch)
+  }, [])
+
+  function toggleSaved(name: string) {
+    const updated = saved.includes(name) ? saved.filter((item) => item !== name) : [...saved, name]
+    setSaved(updated)
+    try {
+      localStorage.setItem('datafam-saved-datasets', JSON.stringify(updated))
+    } catch {
+      setSavedOnly(false)
+    }
+  }
+
   return (
     <>
       <PageIntro
@@ -857,16 +985,24 @@ function DatasetsPage() {
           <div><span className="eyebrow"><span className="eyebrow-dot" />A GOOD FIRST CLICK</span><h2>Public data.<br />Possibility included.</h2></div>
           <p>These are starting points, not assignments. Always check the source page for the latest license, update schedule, and field definitions before you publish an analysis.</p>
         </div>
+        <div className="dataset-controls">
+          <label className="dataset-search"><Search size={16} /><input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search datasets, topics, regions..." aria-label="Search datasets" /><kbd>⌘ K</kbd></label>
+          <div className="dataset-filters" aria-label="Filter datasets">
+            {(['all', 'india', 'global'] as const).map((value) => <button key={value} type="button" className={`filter-chip${region === value ? ' selected' : ''}`} onClick={() => setRegion(value)}>{value === 'all' ? 'Everything' : value === 'india' ? 'India' : 'Global'}</button>)}
+            <button type="button" className={`filter-chip saved-filter${savedOnly ? ' selected' : ''}`} aria-pressed={savedOnly} onClick={() => setSavedOnly((only) => !only)}><Bookmark size={13} /> Saved {saved.length > 0 && <span>{saved.length}</span>}</button>
+          </div>
+        </div>
         <div className="dataset-grid">
-          {dataSources.map(({ name, category, detail, format, size, link, icon: Icon, tone }, index) => (
+          {visibleSources.map(({ name, category, detail, format, size, link, icon: Icon, tone }, index) => (
             <article className={`dataset-card tone-${tone}`} key={name}>
-              <div className="dataset-card-top"><span className="dataset-icon"><Icon size={18} /></span><span className="mono-label">0{index + 1}</span></div>
+              <div className="dataset-card-top"><span className="dataset-icon"><Icon size={18} /></span><div className="dataset-card-actions"><span className="mono-label">0{index + 1}</span><button type="button" className={`bookmark-button${saved.includes(name) ? ' saved' : ''}`} aria-label={`${saved.includes(name) ? 'Remove' : 'Save'} ${name}`} aria-pressed={saved.includes(name)} onClick={() => toggleSaved(name)}><Bookmark size={15} fill={saved.includes(name) ? 'currentColor' : 'none'} /></button></div></div>
               <span className="dataset-category">{category}</span>
               <h3>{name}</h3>
               <p>{detail}</p>
               <div className="dataset-card-foot"><span><b>FORMAT</b>{format}</span><span><b>SIZE</b>{size}</span><a href={link} target="_blank" rel="noreferrer" aria-label={`Open ${name}`}><ArrowUpRight size={17} /></a></div>
             </article>
           ))}
+          {visibleSources.length === 0 && <div className="dataset-empty"><Search size={20} /><strong>No matches this time.</strong><span>Try another topic or turn off the saved filter.</span></div>}
         </div>
         <div className="dataset-callout">
           <div className="callout-icon"><FileText size={20} /></div>
