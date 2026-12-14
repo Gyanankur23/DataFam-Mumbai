@@ -31,6 +31,7 @@ import './index.css'
 
 const GROUP_URL = 'https://www.linkedin.com/groups/10143716/'
 const PAGE_URL = 'https://www.linkedin.com/company/datafam-mumbai/'
+const DEFAULT_LEADERBOARD_ENDPOINT = 'https://script.google.com/macros/s/AKfycbx_vCZx1R3lSpJD-F6WR5xSzK1QZBGna5fQVccx5ATOP0Re90qr6P7Z4_fMdLdZuxJk/exec'
 const LINKEDIN_PATTERN = /^https:\/\/(www\.)?linkedin\.com\/.*$/i
 const CURRENT_YEAR = new Date().getFullYear()
 const TODAY_KEY = new Intl.DateTimeFormat('sv-SE').format(new Date())
@@ -155,8 +156,7 @@ function normalizeMembers(payload: unknown): Member[] {
 }
 
 async function fetchMembers(signal?: AbortSignal): Promise<Member[]> {
-  const endpoint = import.meta.env.VITE_LEADERBOARD_ENDPOINT
-  if (!endpoint) throw new Error('The community ledger is not connected yet.')
+  const endpoint = import.meta.env.VITE_LEADERBOARD_ENDPOINT || DEFAULT_LEADERBOARD_ENDPOINT
   const response = await fetch(endpoint, { signal, headers: { Accept: 'application/json' } })
   if (!response.ok) throw new Error(`The community ledger returned an error (${response.status}).`)
   const payload: unknown = await response.json()
@@ -800,7 +800,7 @@ function LeaderboardPage() {
             <div className="empty-board error-board">
               <div className="empty-icon"><Database size={22} /></div>
               <h3>Ledger not connected yet</h3>
-              <p>{error} Add <code>VITE_LEADERBOARD_ENDPOINT</code> to the deployment environment to bring contributions online.</p>
+              <p>{error} Check the configured <code>VITE_LEADERBOARD_ENDPOINT</code> and community ledger.</p>
             </div>
           ) : members.length === 0 ? (
             <div className="empty-board">

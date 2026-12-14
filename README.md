@@ -34,14 +34,14 @@ Copy `.env.example` to `.env.local` and set whichever integrations are ready:
 | --- | --- | --- |
 | `GEMINI_API_KEY` | Generated daily insight | Set as a server-side Vercel environment variable. Do not rename it to `VITE_GEMINI_API_KEY`; client-prefixed values are public. |
 | `GEMINI_MODEL` | Optional model selection | Defaults to `gemini-2.5-flash`. |
-| `VITE_LEADERBOARD_ENDPOINT` | Leaderboard and certificate verification | A public JSON endpoint returning an array (or `{ "data": [...] }`) with `name`, `totalPoints`, `linkedinUrl`, and optional `tier`. Snake-case `full_name`, `total_points`, and `linkedin_url` are also accepted. |
+| `VITE_LEADERBOARD_ENDPOINT` | Optional override for leaderboard and certificate verification | Defaults to the DataFam Mumbai Google Apps Script endpoint. A replacement should return an array (or `{ "data": [...] }`) with `name`, `totalPoints`, `linkedinUrl`, and optional `tier`. Snake-case `full_name`, `total_points`, and `linkedin_url` are also accepted. |
 | `VITE_FORMSPREE_ENDPOINT` | Project submissions | Formspree AJAX endpoint, e.g. `https://formspree.io/f/your-form-id`. |
 
-No sample contributors or live database credentials are included. Until a leaderboard endpoint is configured, the portal shows an honest empty/setup state and certificate verification explains that the ledger is unavailable. The daily insight falls back to local copy when Gemini is not configured or unavailable.
+The configured community endpoint currently responds with an empty JSON array, so the leaderboard displays its “Awaiting challengers” state until contributors are returned. The daily insight falls back to local copy when Gemini is not configured or unavailable.
 
 ## Deploy to Vercel
 
-Import the repository as a Vite project with the repository root as the project root. Vercel detects the `npm run build` command and `dist` output. Add the integration variables in **Project Settings → Environment Variables**, redeploy, and verify all five routes. The Gemini key is used only by `/api/daily-insight`; the leaderboard URL and Formspree endpoint are public client configuration.
+Import the repository as a Vite project with the repository root as the project root. Vercel detects the `npm run build` command and `dist` output. Add any configured integration variables in **Project Settings → Environment Variables**, redeploy, and verify all five routes. The Gemini key is used only by `/api/daily-insight`; the leaderboard URL and Formspree endpoint are public client configuration.
 
 ## Public references
 
